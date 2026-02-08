@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACHIRA888 | TREASURES OF AZTEC</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { background: #050510; color: white; font-family: 'Kanit', sans-serif; text-align: center; margin: 0; padding: 10px; }
+        .header { margin-top: 10px; }
+        .balance-box {
+            background: linear-gradient(135deg, #16162d 0%, #0a0a1a 100%);
+            padding: 10px 25px; border-radius: 50px; border: 2px solid #ffd700;
+            display: inline-block; font-size: 20px; box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+        }
+        .multi-container { margin: 15px auto; height: 50px; display: flex; align-items: center; justify-content: center; gap: 15px; font-size: 24px; font-weight: 600; }
+        .multi-box { background: #ffd700; color: black; padding: 5px 15px; border-radius: 10px; box-shadow: 0 0 20px #ffd700; display: none; }
+        .combo-badge { color: #00e676; font-size: 18px; display: none; }
+        .slot-machine {
+            display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-width: 500px; margin: 0 auto;
+            background: #1a1a2e; padding: 12px; border-radius: 12px; border: 4px solid #2a2a4a; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+        }
+        .slot-box { background: #0a0a1a; height: 75px; line-height: 75px; font-size: 38px; border-radius: 6px; border: 1px solid #222; transition: all 0.2s; }
+        .win-glow { border: 2px solid #ffd700 !important; background: radial-gradient(circle, #2a2a10 0%, #0a0a1a 100%); transform: scale(1.05); animation: win-pulse 0.5s infinite alternate; }
+        @keyframes win-pulse { from { box-shadow: 0 0 5px #ffd700; } to { box-shadow: 0 0 20px #ffd700; } }
+        .controls { margin-top: 20px; background: #16162d; padding: 20px; border-radius: 20px; border: 1px solid #333; }
+        input[type="number"] { background: #000; color: #00e676; border: 1px solid #444; padding: 12px; border-radius: 10px; width: 100px; text-align: center; font-size: 20px; }
+        .btn-spin { background: linear-gradient(180deg, #00e676 0%, #00a354 100%); color: black; border: none; padding: 15px 50px; border-radius: 50px; font-size: 22px; font-weight: 600; cursor: pointer; }
+        .btn-spin:disabled { background: #444; color: #888; cursor: not-allowed; }
+        .total-win-display { font-size: 24px; color: #ffd700; margin-top: 10px; height: 30px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🏺 ACHIRA AZTEC</h1>
+        <div class="balance-box">💰 เครดิต: <span id="userBal" style="color:#00e676">{{ "{:,.2f}".format(balance) }}</span> ฿</div>
+    </div>
+
+    <div class="multi-container">
+        <div id="comboBadge" class="combo-badge">COMBO 1</div>
+        <div id="multiBox" class="multi-box">x1</div>
+    </div>
+
+    <div class="slot-machine" id="board">
+        {% for i in range(30) %}
+        <div class="slot-box">💎</div>
+        {% endfor %}
+    </div>
+
+    <div class="total-win-display" id="totalWinText"></div>
+
+    <div class="controls">
+        <span>เบท: </span>
+        <input type="number" id="betAmt" value="10" min="1">
+        <button id="spinBtn" class="btn-spin" onclick="spin()">หมุนสปิน</button>
+    </div>
+
+    <script>
+        async function spin() {
+            const btn = document.getElementById('spinBtn');
+            const boxes = document.querySelectorAll('.slot-box');
+            const betInput = document.getElementById('betAmt');
+            const multiBox = document.getElementById('multiBox');
+            const comboBadge = document.getElementById('comboBadge');
+            const totalWinText = document.getElementById('totalWinText');
+            const balText = document.getElementById('userBal');
+
+            if(btn.disabled) return;
+            btn.disabled = true;
+
+            // Reset UI
+            totalWinText.innerText = "";
+            multiBox.style.display = "none";
+            comboBadge.style.display = "none";
+            boxes.forEach(b => b.classList.remove('win-glow'));
+
+            // 1. หมุนหลอก (Fake Spin)
+            const symbols = ['💎', '🏆', '🔔', '🍇', '🍒', 'Wild', '🍀', '🍉'];
+            let spinInterval = setInterval(() => {
+                boxes.forEach(box => {
+                    box.innerText = symbols[Math.floor(Math.random()*symbols.length)];
+                });
+            }, 70);
+
+            try {
+                const res = await fetch('/api/play', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ amount: betInput.value })
+                });
+                const data = await res.json();
+
+                if (!data.success) {
+                    clearInterval(spinInterval);
+                    Swal.fire('ผิดพลาด', data.error || 'ยอดเงินไม่พอ', 'error');
+                    btn.disabled = false;
+                    return;
+                }
+
+                // รอให้หมุนหลอกสักพักค่อยแสดงผลจริง
+                setTimeout(async () => {
+                    clearInterval(spinInterval);
+
+                    // 2. แสดงผลแบบคอมโบต่อเนื่อง (Cascading)
+                    for (let i = 0; i < data.combos.length; i++) {
+                        const item = data.combos[i];
+
+                        // แสดงสัญลักษณ์บนบอร์ด
+                        item.board.forEach((sym, idx) => {
+                            boxes[idx].innerText = sym;
+                            boxes[idx].classList.remove('win-glow');
+                            // ใส่เอฟเฟกต์เรืองแสงเมื่อชนะ
+                            if (item.win_amount > 0 && (sym === 'Wild' || sym === '💎' || sym === '🏆')) {
+                                boxes[idx].classList.add('win-glow');
+                            }
+                        });
+
+                        // แสดงตัวคูณและคอมโบ
+                        multiBox.style.display = "block";
+                        multiBox.innerText = `x${item.multiplier}`;
+                        comboBadge.style.display = "block";
+                        comboBadge.innerText = `COMBO ${item.combo}`;
+
+                        if (item.win_amount > 0) {
+                            totalWinText.innerText = `ชนะคอมโบ: ${item.win_amount.toLocaleString()} ฿`;
+                            await new Promise(r => setTimeout(r, 1000));
+                        }
+                    }
+
+                    // อัปเดตยอดเงินรวม
+                    balText.innerText = data.new_balance.toLocaleString('th-TH', {minimumFractionDigits: 2});
+
+                    if (data.total_payout > 0) {
+                        Swal.fire({
+                            title: '<span style="color:#ffd700">SUPER WIN!</span>',
+                            html: `เงินรางวัลรวม: <b style="color:#00e676">${data.total_payout.toLocaleString()}</b> บาท`,
+                            background: '#16162d',
+                            color: '#fff',
+                            confirmButtonText: 'รับรางวัล',
+                            confirmButtonColor: '#00e676'
+                        });
+                    }
+                    btn.disabled = false;
+                }, 1000);
+
+            } catch (e) {
+                clearInterval(spinInterval);
+                btn.disabled = false;
+                console.error(e);
+                Swal.fire('Error', 'การเชื่อมต่อเซิร์ฟเวอร์ขัดข้อง', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

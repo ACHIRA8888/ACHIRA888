@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACHIRA CRASH | จรวดวัดใจ</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00e676;
+            --danger: #ff5252;
+            --gold: #ffd700;
+            --bg: #0a0a1a;
+            --card: #16162d;
+        }
+        body { background: var(--bg); color: white; font-family: 'Kanit', sans-serif; margin: 0; padding: 0; }
+
+        /* Layout */
+        .game-container { max-width: 600px; margin: 40px auto; padding: 20px; }
+        .game-screen {
+            background: var(--card); border-radius: 20px; border: 2px solid #333;
+            height: 350px; position: relative; overflow: hidden;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        /* Animation Area */
+        #multiplier { font-size: 80px; font-weight: bold; color: var(--primary); z-index: 10; text-shadow: 0 0 20px rgba(0,230,118,0.3); }
+        .rocket-img { font-size: 60px; position: absolute; bottom: 20%; left: 10%; transition: 0.1s linear; z-index: 5; }
+        .stars { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+
+        /* Controls */
+        .controls {
+            background: var(--card); margin-top: 20px; padding: 25px; border-radius: 20px;
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; border: 1px solid #333;
+        }
+        .input-group { text-align: left; }
+        input[type="number"] {
+            width: 100%; background: #000; color: var(--primary); border: 1px solid #444;
+            padding: 15px; border-radius: 12px; font-size: 20px; box-sizing: border-box; outline: none;
+        }
+        .btn {
+            border: none; border-radius: 12px; font-size: 20px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; padding: 15px;
+        }
+        #startBtn { background: var(--primary); color: #000; }
+        #cashBtn { background: var(--gold); color: #000; display: none; }
+        .btn:hover { transform: scale(1.02); filter: brightness(1.1); }
+        .btn:disabled { background: #444; color: #888; cursor: not-allowed; }
+
+        /* History */
+        .history { margin-top: 20px; display: flex; gap: 10px; overflow-x: auto; padding: 10px; }
+        .hist-item { background: #333; padding: 5px 15px; border-radius: 50px; font-size: 14px; }
+        .hist-win { color: var(--primary); border: 1px solid var(--primary); }
+        .hist-loss { color: var(--danger); border: 1px solid var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h2 style="margin: 0;">🚀 ACHIRA CRASH</h2>
+        <div style="background: #1e1e38; padding: 5px 15px; border-radius: 50px; border: 1px solid var(--primary);">
+            💰 <span id="balanceDisplay" style="color: var(--primary);">{{ "{:,.2f}".format(balance) }}</span> ฿
+        </div>
+    </div>
+
+    <div class="game-screen" id="screen">
+        <canvas id="stars" class="stars"></canvas>
+        <div id="multiplier">x1.00</div>
+        <div id="rocket" class="rocket-img">🚀</div>
+    </div>
+
+    <div class="history" id="historyBox">
+        </div>
+
+    <div class="controls">
+        <div class="input-group">
+            <label style="font-size: 12px; color: #888;">จำนวนเดิมพัน</label>
+            <input type="number" id="betAmount" value="10" min="1">
+        </div>
+        <div style="display: flex; align-items: flex-end;">
+            <button id="startBtn" class="btn" style="width: 100%;" onclick="playGame()">เริ่มเกม</button>
+            <button id="cashBtn" class="btn" style="width: 100%;" onclick="cashOut()">กระโดดออก!</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currMult = 1.00;
+    let gameInterval;
+    let isPlaying = false;
+    let crashPoint = 0;
+
+    // ระบบดาวระยิบระยับ (Background Effect)
+    const canvas = document.getElementById('stars');
+    const ctx = canvas.getContext('2d');
+    function drawStars() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        for(let i=0; i<50; i++) {
+            ctx.fillStyle = "white";
+            ctx.beginPath();
+            ctx.arc(Math.random()*canvas.width, Math.random()*canvas.height, Math.random()*2, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+    drawStars();
+
+    async function playGame() {
+        const bet = document.getElementById('betAmount').value;
+        const btnStart = document.getElementById('startBtn');
+        const btnCash = document.getElementById('cashBtn');
+        const rocket = document.getElementById('rocket');
+        const multText = document.getElementById('multiplier');
+
+        if(bet <= 0) return Swal.fire('เงินเดิมพัน?', 'กรุณาระบุจำนวนเงิน', 'warning');
+
+        try {
+            const res = await fetch('/api/crash/play', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ amount: bet })
+            });
+            const data = await res.json();
+
+            if(!data.success) {
+                return Swal.fire({
+                    title: 'เงินไม่พอ!',
+                    text: 'กรุณาเติมเงินก่อนร่วมสนุกครับ',
+                    icon: 'error',
+                    confirmButtonColor: '#ff5252'
+                });
+            }
+
+            // เริ่มสถานะเกม
+            isPlaying = true;
+            crashPoint = data.crash_point;
+            currMult = 1.00;
+            document.getElementById('balanceDisplay').innerText = data.new_balance.toLocaleString();
+
+            btnStart.style.display = 'none';
+            btnCash.style.display = 'block';
+            multText.style.color = '#00e676';
+
+            gameInterval = setInterval(() => {
+                currMult += 0.01 + (currMult * 0.002); // ความเร็วที่ค่อยๆ เร่งขึ้น
+                multText.innerText = `x${currMult.toFixed(2)}`;
+
+                // Animation จรวดสั่นและพุ่งขึ้น
+                rocket.style.left = (10 + (currMult * 2)) + '%';
+                rocket.style.bottom = (20 + (currMult * 3)) + 'px';
+                rocket.style.transform = `rotate(-${currMult * 2}deg)`;
+
+                if(currMult >= crashPoint) {
+                    boom();
+                }
+            }, 80);
+
+        } catch (e) {
+            Swal.fire('Error', 'การเชื่อมต่อขัดข้อง', 'error');
+        }
+    }
+
+    async function cashOut() {
+        if(!isPlaying) return;
+        isPlaying = false;
+        clearInterval(gameInterval);
+
+        const res = await fetch('/api/crash/win', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ multiplier: currMult })
+        });
+        const data = await res.json();
+
+        if(data.success) {
+            Swal.fire({
+                title: 'ยินดีด้วย! 🎉',
+                html: `คุณได้รับเงิน <b>${(document.getElementById('betAmount').value * currMult).toLocaleString()}</b> บาท<br>(ตัวคูณ x${currMult.toFixed(2)})`,
+                icon: 'success',
+                confirmButtonColor: '#00e676'
+            });
+            document.getElementById('balanceDisplay').innerText = data.new_balance.toLocaleString();
+            addHistory(currMult.toFixed(2), true);
+        }
+        resetUI();
+    }
+
+    function boom() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        document.getElementById('multiplier').innerText = `BOOM @ x${crashPoint.toFixed(2)}`;
+        document.getElementById('multiplier').style.color = '#ff5252';
+        document.getElementById('rocket').innerText = '💥';
+
+        addHistory(crashPoint.toFixed(2), false);
+
+        setTimeout(() => {
+            document.getElementById('rocket').innerText = '🚀';
+            document.getElementById('rocket').style.left = '10%';
+            document.getElementById('rocket').style.bottom = '20%';
+            resetUI();
+        }, 2000);
+    }
+
+    function resetUI() {
+        document.getElementById('startBtn').style.display = 'block';
+        document.getElementById('cashBtn').style.display = 'none';
+    }
+
+    function addHistory(val, isWin) {
+        const box = document.getElementById('historyBox');
+        const item = document.createElement('div');
+        item.className = `hist-item ${isWin ? 'hist-win' : 'hist-loss'}`;
+        item.innerText = `x${val}`;
+        box.prepend(item);
+    }
+</script>
+</body>
+</html>

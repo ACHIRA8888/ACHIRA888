@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>ARENA PVP</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background: #0f172a; color: white; font-family: sans-serif; text-align: center; }
+        .card { background: #1e293b; padding: 20px; border-radius: 15px; display: inline-block; margin-top: 50px; }
+        input { padding: 10px; border-radius: 5px; border: none; margin: 5px; }
+        .hp-bar { width: 200px; height: 20px; background: #334155; border-radius: 10px; overflow: hidden; margin: 10px auto; }
+        .hp-fill { height: 100%; background: #ef4444; width: 100%; transition: 0.3s; }
+        .btn { padding: 10px 20px; background: #f59e0b; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; }
+        .btn:disabled { background: #475569; }
+        .active { border: 2px solid #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+    </style>
+</head>
+<body>
+
+    <div id="lobby-area" class="card">
+        <h2>⚔️ ลานประลอง PVP</h2>
+        <input type="text" id="inp_room" placeholder="เลขห้อง">
+        <input type="number" id="inp_bet" placeholder="เดิมพัน">
+        <button class="btn" onclick="startJoin()">เข้าสนามรบ</button>
+    </div>
+
+    <div id="battle-area" style="display:none;">
+        <h2 id="room_info">ห้อง: -</h2>
+        <div style="display: flex; justify-content: center; gap: 20px;">
+            <div id="p1_ui" class="card">
+                <h3 id="p1_name">รอ...</h3>
+                <div class="hp-bar"><div id="p1_hp_fill" class="hp-fill"></div></div>
+                HP: <span id="p1_hp_text">100</span>
+            </div>
+            <div style="font-size: 40px; margin-top: 80px;">VS</div>
+            <div id="p2_ui" class="card">
+                <h3 id="p2_name">รอ...</h3>
+                <div class="hp-bar"><div id="p2_hp_fill" class="hp-fill"></div></div>
+                HP: <span id="p2_hp_text">100</span>
+            </div>
+        </div>
+        <h3 id="turn_text" style="color:#f59e0b;"></h3>
+        <button id="atk_btn" class="btn" onclick="sendAttack()" style="font-size: 20px; padding: 15px 40px;" disabled>🗡️ โจมตี!!</button>
+    </div>
+
+    <script>
+        let mySide = "";
+        let currentRoom = "";
+        let poll;
+
+        async function startJoin() {
+            const r_id = document.getElementById('inp_room').value;
+            const bet = document.getElementById('inp_bet').value;
+
+            if(!r_id || !bet) return Swal.fire('เตือน', 'กรอกข้อมูลไม่ครบ', 'warning');
+
+            console.log("กำลังส่งข้อมูลเข้าห้อง:", r_id); // เช็คใน F12
+
+            const res = await fetch('/api/battle/join', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ room_id: r_id, bet: bet })
+            });
+            const data = await res.json();
+
+            if(data.success) {
+                mySide = data.side;
+                currentRoom = r_id;
+                document.getElementById('lobby-area').style.display = 'none';
+                document.getElementById('battle-area').style.display = 'block';
+                document.getElementById('room_info').innerText = `ห้อง: ${r_id} | เดิมพัน: ${bet} ฿`;
+                poll = setInterval(updateStatus, 1000);
+            } else {
+                Swal.fire('ผิดพลาด', data.error, 'error');
+            }
+        }
+
+        async function updateStatus() {
+            const res = await fetch(`/api/battle/status/${currentRoom}`);
+            const data = await res.json();
+            if(!data.room) return;
+
+            const r = data.room;
+            // อัปเดตข้อมูลผู้เล่น
+            document.getElementById('p1_name').innerText = r.p1.name;
+            document.getElementById('p2_name').innerText = r.p2.name;
+            document.getElementById('p1_hp_text').innerText = r.p1.hp;
+            document.getElementById('p2_hp_text').innerText = r.p2.hp;
+            document.getElementById('p1_hp_fill').style.width = r.p1.hp + '%';
+            document.getElementById('p2_hp_fill').style.width = r.p2.hp + '%';
+
+            if(r.status === 'fighting') {
+                if(r.turn === mySide) {
+                    document.getElementById('turn_text').innerText = "🔥 ตาของคุณแล้ว!";
+                    document.getElementById('atk_btn').disabled = false;
+                    document.getElementById(mySide + '_ui').classList.add('active');
+                } else {
+                    document.getElementById('turn_text').innerText = "💤 รอคู่ต่อสู้...";
+                    document.getElementById('atk_btn').disabled = true;
+                    document.getElementById('p1_ui').classList.remove('active');
+                    document.getElementById('p2_ui').classList.remove('active');
+                }
+            } else if(r.status === 'ended') {
+                clearInterval(poll);
+                const isWin = r.winner === mySide;
+                Swal.fire(isWin ? 'ชนะ!' : 'แพ้!', isWin ? 'รับเงินรางวัลแล้ว' : 'คุณแพ้พนัน', isWin ? 'success' : 'error')
+                .then(() => location.reload());
+            }
+        }
+
+        async function sendAttack() {
+            document.getElementById('atk_btn').disabled = true;
+            await fetch('/api/battle/attack', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ room_id: currentRoom, side: mySide })
+            });
+        }
+    </script>
+</body>
+</html>

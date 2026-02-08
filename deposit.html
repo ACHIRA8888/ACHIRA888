@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ฝากเงิน AUTO | ACHIRA888</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { background: #0a0a1a; color: white; font-family: 'Kanit', sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .deposit-card { background: #16162d; padding: 30px; border-radius: 25px; border: 1px solid #00e676; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 0 20px rgba(0, 230, 118, 0.2); }
+        .qr-area { background: white; padding: 15px; border-radius: 15px; margin-bottom: 20px; display: inline-block; }
+        .qr-img { width: 200px; height: 200px; object-fit: contain; }
+        .input-group { text-align: left; margin-bottom: 15px; }
+        label { display: block; margin-bottom: 8px; color: #00e676; font-size: 14px; }
+        input[type="number"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333; background: #050510; color: white; font-size: 16px; box-sizing: border-box; }
+        .upload-zone { border: 2px dashed #444; padding: 20px; border-radius: 15px; cursor: pointer; transition: 0.3s; }
+        .upload-zone:hover { border-color: #00e676; }
+        #preview-img { width: 100%; border-radius: 10px; display: none; margin-top: 10px; }
+        .btn-submit { background: #00e676; color: black; border: none; padding: 15px; width: 100%; border-radius: 50px; font-weight: 600; font-size: 18px; cursor: pointer; margin-top: 20px; transition: 0.3s; }
+        .btn-submit:hover { transform: scale(1.02); box-shadow: 0 0 15px rgba(0, 230, 118, 0.4); }
+    </style>
+</head>
+<body>
+
+<div class="deposit-card">
+    <h2 style="margin-top:0;"><i class="fas fa-wallet"></i> ฝากเงินระบบ AUTO</h2>
+
+    <div class="qr-area">
+        <img src="/static/img/promptpay_qr.jpg" class="qr-img" alt="QR Code">
+    </div>
+    <p style="color: #ffd700; font-size: 13px;">โอนแล้วรบกวนแนบสลิปเพื่อตรวจสอบ</p>
+
+    <div class="input-group">
+        <label>จำนวนเงินที่โอน:</label>
+        <input type="number" id="amount" placeholder="เช่น 100" required>
+    </div>
+
+    <div class="input-group">
+        <label>อัปโหลดสลิป:</label>
+        <div class="upload-zone" onclick="document.getElementById('slipFile').click()">
+            <div id="text-guide"><i class="fas fa-cloud-upload-alt"></i> คลิกเพื่อเลือกรูป</div>
+            <img id="preview-img">
+            <input type="file" id="slipFile" accept="image/*" hidden onchange="showPreview(this)">
+        </div>
+    </div>
+
+    <button class="btn-submit" onclick="submitDeposit()">ยืนยันแจ้งฝาก</button>
+    <a href="/" style="display:block; margin-top:15px; color:#666; text-decoration:none; font-size:14px;">⬅ กลับสู่ห้องโถง</a>
+</div>
+
+<script>
+function showPreview(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            document.getElementById('preview-img').src = e.target.result;
+            document.getElementById('preview-img').style.display = 'block';
+            document.getElementById('text-guide').style.display = 'none';
+        }
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+async function submitDeposit() {
+    const amt = document.getElementById('amount').value;
+    const slip = document.getElementById('slipFile').files[0];
+
+    if (!amt || amt <= 0) return Swal.fire('ระบุยอดเงิน', 'กรุณากรอกยอดเงินให้ถูกต้อง', 'warning');
+    if (!slip) return Swal.fire('แนบสลิป', 'กรุณาแนบรูปสลิปเพื่อความรวดเร็ว', 'warning');
+
+    const fd = new FormData();
+    fd.append('amount', amt);
+    fd.append('slip', slip);
+
+    Swal.fire({ title: 'กำลังบันทึกข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    try {
+        const res = await fetch('/api/deposit', { method: 'POST', body: fd });
+        const result = await res.json();
+        if (result.success) {
+            Swal.fire('สำเร็จ!', 'รายการฝากเด้งไปหาแอดมินแล้ว', 'success').then(() => location.href = '/');
+        } else {
+            Swal.fire('ล้มเหลว', result.error, 'error');
+        }
+    } catch (err) {
+        Swal.fire('Error', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', 'error');
+    }
+}
+</script>
+</body>
+</html>

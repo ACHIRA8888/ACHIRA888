@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ACHIRA NEON HELL | OBBY</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body { margin: 0; background: #050510; color: white; font-family: 'Kanit', sans-serif; overflow: hidden; touch-action: none; }
+        #game-container { width: 100vw; height: 100vh; position: relative; overflow: hidden; }
+
+        /* Character */
+        #myPlayer {
+            width: 32px; height: 32px; background: #00e676;
+            position: absolute; border-radius: 4px;
+            box-shadow: 0 0 20px #00e676; z-index: 100;
+        }
+
+        #camera { position: absolute; width: 100%; height: 100%; }
+
+        /* Obstacles Styles */
+        .platform { position: absolute; background: #38bdf8; box-shadow: 0 0 10px #38bdf8; border-radius: 4px; }
+        .fall-plat { background: #ffbd33; box-shadow: 0 0 15px #ffbd33; transition: opacity 0.3s; }
+        .laser { position: absolute; background: rgba(255, 82, 82, 0.8); box-shadow: 0 0 20px #ff5252; width: 8px; }
+        .blade {
+            position: absolute; width: 60px; height: 60px; background: #ff5252;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* UI */
+        .ui-header {
+            position: fixed; top: 0; left: 0; width: 100%; padding: 15px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+            display: flex; justify-content: space-between; z-index: 1000;
+        }
+        .stat-box { background: rgba(255,255,255,0.1); padding: 5px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); }
+
+        /* Mobile Buttons */
+        .mobile-controls { position: fixed; bottom: 20px; width: 100%; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; pointer-events: none; z-index: 2000; }
+        .m-btn { width: 70px; height: 70px; background: rgba(255,255,255,0.15); border-radius: 50%; border: 2px solid #fff; pointer-events: auto; display:flex; align-items:center; justify-content:center; font-size:25px; }
+    </style>
+</head>
+<body>
+
+<div class="ui-header">
+    <div class="stat-box">💰 ทุน: <span id="currentBal" style="color: #00e676;">{{ "{:,.2f}".format(balance) }}</span> ฿</div>
+    <div class="stat-box" style="border-color: #ffd700;">🔥 เดิมพัน: <span id="activeBet" style="color: #ffd700;">0.00</span> ฿</div>
+</div>
+
+<div id="bet-overlay" style="position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px);">
+    <div style="text-align: center; background: #16162d; padding: 30px; border-radius: 20px; border: 2px solid #ff5252;">
+        <h1 style="color: #ff5252; margin: 0 0 10px 0;">NEON HELL</h1>
+        <p>เดิมพันขั้นต่ำ 200 ฿ (ถึงเส้นชัยรับ x2)</p>
+        <input type="number" id="betInput" value="200" min="200" style="width: 80%; padding: 15px; font-size: 24px; border-radius: 10px; border: none; text-align: center; margin-bottom: 20px;">
+        <button onclick="startChallenge()" style="width: 80%; padding: 15px; background: #00e676; border: none; border-radius: 10px; font-weight: bold; font-size: 18px; cursor: pointer;">เริ่มเดิมพันและวิ่ง!</button>
+    </div>
+</div>
+
+<div class="mobile-controls">
+    <div style="display:flex; gap:10px;">
+        <div class="m-btn" id="mLeft">⬅️</div>
+        <div class="m-btn" id="mRight">➡️</div>
+    </div>
+    <div class="m-btn" id="mJump" style="width: 90px; height: 90px; border-color: #00e676; color: #00e676;">JUMP</div>
+</div>
+
+<div id="game-container">
+    <div id="camera">
+        <div id="myPlayer"></div>
+
+        <div class="platform" style="width: 250px; height: 20px; left: 50px; bottom: 100px;"></div>
+
+        <div class="laser" id="laser1" style="left: 350px; bottom: 100px; height: 200px;"></div>
+
+        <div class="platform fall-plat" id="f1" style="width: 80px; height: 20px; left: 450px; bottom: 180px;"></div>
+        <div class="platform fall-plat" id="f2" style="width: 80px; height: 20px; left: 600px; bottom: 250px;"></div>
+
+        <div class="blade" style="left: 750px; bottom: 350px;"></div>
+        <div class="platform" style="width: 150px; height: 20px; left: 900px; bottom: 250px;"></div>
+
+        <div class="platform" style="width: 60px; height: 20px; left: 1250px; bottom: 300px;"></div>
+        <div class="blade" style="left: 1400px; bottom: 150px;"></div>
+
+        <div class="platform" style="width: 200px; height: 20px; left: 1600px; bottom: 200px;"></div>
+        <div class="laser" id="laser2" style="left: 1850px; bottom: 0; height: 400px;"></div>
+        <div class="platform" style="width: 200px; height: 20px; left: 1950px; bottom: 100px;"></div>
+
+        <div id="finishLine" style="position:absolute; left: 2200px; bottom: 0; width: 100px; height: 1000px; background: linear-gradient(to right, transparent, rgba(0,230,118,0.3)); border-left: 5px dashed #00e676; display:flex; align-items:center; justify-content:center; font-size:40px;">🏁</div>
+    </div>
+</div>
+
+<script>
+    let pX = 100, pY = 150, vX = 0, vY = 0;
+    let isJumping = false, jumpCount = 0;
+    let isLive = false;
+    const gravity = 0.7, speed = 6.5, jumpPower = 15;
+
+    // ระบบควบคุม
+    const keys = {};
+    const mKeys = { left: false, right: false };
+    window.onkeydown = e => keys[e.code] = true;
+    window.onkeyup = e => keys[e.code] = false;
+
+    // Mobile Event
+    document.getElementById('mLeft').ontouchstart = () => mKeys.left = true;
+    document.getElementById('mLeft').ontouchend = () => mKeys.left = false;
+    document.getElementById('mRight').ontouchstart = () => mKeys.right = true;
+    document.getElementById('mRight').ontouchend = () => mKeys.right = false;
+    document.getElementById('mJump').ontouchstart = () => doJump();
+
+    async function startChallenge() {
+        const amt = document.getElementById('betInput').value;
+        const res = await fetch('/api/obby/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ amount: amt })
+        });
+        const data = await res.json();
+
+        if(data.success) {
+            document.getElementById('bet-overlay').style.display = 'none';
+            document.getElementById('activeBet').innerText = parseFloat(amt).toLocaleString();
+            document.getElementById('currentBal').innerText = data.new_balance.toLocaleString();
+            isLive = true;
+            gameLoop();
+        } else {
+            Swal.fire('Error', data.error, 'error');
+        }
+    }
+
+    function doJump() {
+        if(jumpCount < 2) {
+            vY = jumpPower;
+            jumpCount++;
+            isJumping = true;
+        }
+    }
+    window.onkeydown = e => { if(e.code === 'Space') doJump(); keys[e.code] = true; };
+
+    function gameLoop() {
+        if(!isLive) return;
+
+        // ฟิสิกส์
+        if(keys['KeyD'] || mKeys.right) vX = speed;
+        else if(keys['KeyA'] || mKeys.left) vX = -speed;
+        else vX = 0;
+
+        vY -= gravity;
+        pX += vX; pY += vY;
+
+        // พื้นที่อันตราย
+        if(pY < 0) die();
+
+        // เช็คเลเซอร์ (เปิด-ปิด)
+        const time = Date.now() / 1000;
+        const laserActive = Math.sin(time * 3) > 0;
+        document.getElementById('laser1').style.opacity = laserActive ? "1" : "0.1";
+        document.getElementById('laser2').style.opacity = Math.cos(time * 2) > 0 ? "1" : "0.1";
+
+        if(laserActive && Math.abs(pX - 350) < 20) die();
+
+        // เช็ค Platform
+        const plats = document.querySelectorAll('.platform');
+        plats.forEach(plat => {
+            let r = plat.getBoundingClientRect();
+            let platX = parseFloat(plat.style.left);
+            let platY = parseFloat(plat.style.bottom);
+            let platW = parseFloat(plat.style.width);
+
+            if(pX + 30 > platX && pX < platX + platW && pY <= platY + 20 && pY + vY < platY + 20 && vY <= 0) {
+                if(plat.classList.contains('fall-plat')) {
+                    setTimeout(() => plat.style.opacity = "0", 500);
+                    setTimeout(() => plat.style.display = "none", 800);
+                }
+                pY = platY + 20; vY = 0; jumpCount = 0;
+            }
+        });
+
+        // อัปเดตหน้าจอ
+        const player = document.getElementById('myPlayer');
+        player.style.left = pX + 'px';
+        player.style.bottom = pY + 'px';
+        document.getElementById('camera').style.transform = `translateX(${-pX + 200}px)`;
+
+        if(pX > 2200) win();
+        else requestAnimationFrame(gameLoop);
+    }
+
+    function die() {
+        isLive = false;
+        Swal.fire({ title: 'GAME OVER', text: 'คุณตายแล้ว! เงินเดิมพันถูกริบ', icon: 'error' })
+        .then(() => location.reload());
+    }
+
+    async function win() {
+        isLive = false;
+        const res = await fetch('/api/obby/complete', { method: 'POST' });
+        const data = await res.json();
+        Swal.fire('WINNER! 🎉', `รับรางวัล ${data.payout} ฿`, 'success').then(() => location.href = '/');
+    }
+</script>
+</body>
+</html>

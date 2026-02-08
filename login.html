@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACHIRA888 | LOGIN & REGISTER</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { background: #0f172a; color: white; font-family: 'Kanit', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .auth-card { background: #1e293b; padding: 40px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 100%; max-width: 400px; text-align: center; border: 1px solid #334155; }
+        h1 { color: #38bdf8; margin-bottom: 30px; font-size: 28px; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; }
+        input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 16px; box-sizing: border-box; outline: none; }
+        input:focus { border-color: #38bdf8; }
+        .btn { width: 100%; padding: 12px; border-radius: 10px; border: none; font-size: 18px; font-weight: 600; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        .btn-login { background: #38bdf8; color: #0f172a; }
+        .btn-login:hover { background: #0ea5e9; }
+        .btn-reg { background: transparent; color: #94a3b8; font-size: 14px; text-decoration: underline; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="auth-card">
+    <h1>ACHIRA888</h1>
+
+    <form action="/login" method="POST">
+        <div class="input-group">
+            <label>ชื่อผู้ใช้งาน (Username)</label>
+            <input type="text" name="username" required placeholder="กรอกชื่อผู้ใช้">
+        </div>
+        <div class="input-group">
+            <label>รหัสผ่าน (Password)</label>
+            <input type="password" name="password" required placeholder="กรอกรหัสผ่าน">
+        </div>
+        <button type="submit" class="btn btn-login">เข้าสู่ระบบ</button>
+    </form>
+
+    <button class="btn btn-reg" onclick="register()">ยังไม่มีบัญชี? สมัครสมาชิกที่นี่</button>
+</div>
+
+<script>
+    async function register() {
+        const { value: formValues } = await Swal.fire({
+            title: 'สมัครสมาชิกใหม่',
+            background: '#1e293b',
+            color: '#fff',
+            html:
+                '<input id="reg-user" class="swal2-input" placeholder="ชื่อผู้ใช้">' +
+                '<input id="reg-pass" type="password" class="swal2-input" placeholder="รหัสผ่าน">',
+            focusConfirm: false,
+            confirmButtonText: 'สมัครสมาชิก',
+            preConfirm: () => {
+                return {
+                    username: document.getElementById('reg-user').value,
+                    password: document.getElementById('reg-pass').value
+                }
+            }
+        });
+
+        if (formValues) {
+            const res = await fetch('/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: new URLSearchParams(formValues)
+            });
+            const result = await res.text();
+            Swal.fire('แจ้งเตือน', result, 'info');
+        }
+    }
+</script>
+
+</body>
+</html>

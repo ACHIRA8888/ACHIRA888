@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ACHIRA LADDER | เกมบันได</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root { --neon: #00f2ff; --pink: #ff007b; --bg: #0d0d1a; }
+        body { background: var(--bg); color: white; font-family: 'Kanit', sans-serif; margin: 0; text-align: center; overflow-x: hidden; }
+
+        .header { padding: 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid #333; }
+        .balance-card { font-size: 24px; color: #00e676; text-shadow: 0 0 10px rgba(0,230,118,0.5); }
+
+        .game-area { position: relative; width: 300px; height: 400px; margin: 20px auto; background: #1a1a2e; border: 4px solid #333; border-radius: 15px; }
+
+        /* เส้นบันได */
+        .line { position: absolute; width: 8px; height: 100%; background: #444; top: 0; }
+        .line-left { left: 60px; }
+        .line-right { right: 60px; }
+        .step { position: absolute; width: 172px; height: 8px; background: #444; left: 64px; }
+
+        /* ตัวละคร */
+        #ghost {
+            position: absolute; width: 40px; height: 40px;
+            background: var(--neon); border-radius: 50%; bottom: 10px; left: 44px;
+            transition: all 0.6s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+            z-index: 10; box-shadow: 0 0 20px var(--neon);
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+        }
+
+        .controls { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .bet-input { background: #000; border: 2px solid var(--neon); color: #fff; font-size: 22px; padding: 10px; width: 150px; text-align: center; border-radius: 10px; }
+
+        .btn-group { display: flex; gap: 20px; }
+        .btn-play {
+            padding: 15px 40px; font-size: 20px; font-weight: bold; border: none; border-radius: 10px;
+            cursor: pointer; transition: 0.3s; color: white;
+        }
+        .btn-a { background: var(--pink); box-shadow: 0 0 15px var(--pink); }
+        .btn-b { background: #0044ff; box-shadow: 0 0 15px #0044ff; }
+        .btn-play:disabled { filter: grayscale(1); transform: scale(0.9); }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="balance-card">💰 <span id="user-balance">{{ "{:,.2f}".format(balance) }}</span> ฿</div>
+    <div style="font-size: 14px; color: #888;">ผู้เล่น: {{ username }}</div>
+</div>
+
+<div class="game-area">
+    <div class="line line-left"></div>
+    <div class="line line-right"></div>
+    <div class="step" style="top: 80px;"></div>
+    <div class="step" style="top: 160px;"></div>
+    <div class="step" style="top: 240px;"></div>
+    <div class="step" style="top: 320px;"></div>
+
+    <div id="ghost">👻</div>
+</div>
+
+<div class="controls">
+    <input type="number" id="bet-amount" class="bet-input" value="50" min="20">
+    <div class="btn-group">
+        <button id="btnA" class="btn-play btn-a" onclick="startPlay('A')">เลือก A</button>
+        <button id="btnB" class="btn-play btn-b" onclick="startPlay('B')">เลือก B</button>
+    </div>
+</div>
+
+
+
+<script>
+    let isPlaying = false;
+
+    async function startPlay(choice) {
+        if(isPlaying) return;
+
+        const amount = document.getElementById('bet-amount').value;
+        const ghost = document.getElementById('ghost');
+
+        // ล็อคปุ่ม
+        toggleButtons(true);
+        isPlaying = true;
+
+        // เริ่มต้น: ไปที่จุดเริ่มต้นของฝั่งที่เลือก
+        ghost.style.bottom = "10px";
+        ghost.style.left = (choice === 'A') ? "44px" : "214px";
+
+        try {
+            const res = await fetch('/api/ladder/play', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ amount: amount, choice: choice })
+            });
+            const data = await res.json();
+
+            if(!data.success) {
+                Swal.fire('ผิดพลาด', data.error, 'error');
+                toggleButtons(false);
+                isPlaying = false;
+                return;
+            }
+
+            // Animation การปีน (สุ่มเลี้ยวไปมา)
+            await animateGhost(choice, data.result);
+
+            // แสดงผลลัพธ์
+            setTimeout(() => {
+                document.getElementById('user-balance').innerText = data.new_balance.toLocaleString();
+                if(data.win) {
+                    Swal.fire({ title: 'ชนะแล้ว!', text: `ได้รับเงิน ${data.payout} ฿`, icon: 'success', background: '#1a1a2e', color: '#fff' });
+                } else {
+                    Swal.fire({ title: 'แพ้!', text: `ผลออกฝั่ง ${data.result}`, icon: 'error', background: '#1a1a2e', color: '#fff' });
+                }
+                toggleButtons(false);
+                isPlaying = false;
+            }, 500);
+
+        } catch (err) {
+            console.error(err);
+            toggleButtons(false);
+            isPlaying = false;
+        }
+    }
+
+    function toggleButtons(disabled) {
+        document.getElementById('btnA').disabled = disabled;
+        document.getElementById('btnB').disabled = disabled;
+        document.getElementById('bet-amount').disabled = disabled;
+    }
+
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    async function animateGhost(startSide, endSide) {
+        const ghost = document.getElementById('ghost');
+        const steps = [80, 160, 240, 320];
+
+        // ปีนขึ้นทีละขั้น
+        for(let i = 0; i < 4; i++) {
+            ghost.style.bottom = (100 + (i * 80)) + "px";
+            await sleep(400);
+            // สุ่มสลับฝั่งระหว่างทางเพื่อให้ดูสมจริง
+            if(Math.random() > 0.5) {
+                ghost.style.left = (ghost.style.left === "44px") ? "214px" : "44px";
+                await sleep(300);
+            }
+        }
+
+        // ขั้นสุดท้าย: ไปยังผลลัพธ์ที่ Server ส่งมา
+        ghost.style.bottom = "350px";
+        ghost.style.left = (endSide === 'A') ? "44px" : "214px";
+        await sleep(500);
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ฝาก-ถอน | ACHIRA888</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background: #1a1a1a; color: white; font-family: sans-serif; text-align: center; }
+        .container { max-width: 400px; margin: 50px auto; padding: 20px; border: 1px solid gold; border-radius: 15px; }
+        input { width: 80%; padding: 10px; margin: 10px 0; border-radius: 5px; }
+        button { width: 85%; padding: 12px; margin: 5px; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        .btn-deposit { background: gold; color: black; }
+        .btn-withdraw { background: #444; color: white; border: 1px solid white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>💰 ระบบการเงิน</h2>
+        <p>ยอดเงินคงเหลือ: <span style="color: gold;">{{ balance }} ฿</span></p>
+        <hr>
+        <input type="number" id="amount" placeholder="กรอกจำนวนเงิน">
+        <button class="btn-deposit" onclick="sendMoney('deposit')">ยืนยันการฝาก</button>
+        <button class="btn-withdraw" onclick="sendMoney('withdraw')">ยืนยันการถอน</button>
+        <br><br>
+        <a href="/" style="color: gray;">กลับหน้าหลัก</a>
+    </div>
+
+    <script>
+    async function sendMoney(type) {
+        const amt = document.getElementById('amount').value;
+        if(!amt || amt <= 0) return Swal.fire('ผิดพลาด', 'กรุณาระบุจำนวนเงิน', 'error');
+
+        const url = type === 'deposit' ? '/api/user/deposit' : '/api/user/withdraw';
+
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ amount: amt })
+        });
+        const result = await res.json();
+
+        if(result.success) {
+            Swal.fire('สำเร็จ', result.message || 'ส่งรายการแจ้งแอดมินแล้ว', 'success').then(() => location.reload());
+        } else {
+            Swal.fire('ล้มเหลว', result.error, 'error');
+        }
+    }
+    </script>
+</body>
+</html>

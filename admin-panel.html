@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACHIRA SUPREME ADMIN | MANAGEMENT SYSTEM</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00ff88;
+            --secondary: #6366f1;
+            --danger: #ff4444;
+            --warning: #f59e0b;
+            --info: #0ea5e9;
+            --bg: #030712;
+            --sidebar: #0f172a;
+            --card: #1e293b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text-main);
+            font-family: 'Kanit', sans-serif;
+            margin: 0;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* --- Sidebar Navigation --- */
+        .sidebar {
+            width: 260px;
+            background: var(--sidebar);
+            height: 100vh;
+            position: fixed;
+            padding: 20px;
+            border-right: 1px solid #1e293b;
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+        }
+
+        .brand {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--primary);
+            text-align: center;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .nav-menu {
+            flex-grow: 1;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            color: var(--text-dim);
+            text-decoration: none;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            transition: all 0.3s;
+            gap: 12px;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--primary);
+            transform: translateX(5px);
+        }
+
+        /* --- Main Content --- */
+        .main-content {
+            margin-left: 300px;
+            padding: 40px;
+            width: calc(100% - 340px);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+
+        /* --- Statistics Cards --- */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        /* --- Custom UI Table --- */
+        .card {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th {
+            text-align: left;
+            padding: 15px;
+            color: var(--text-dim);
+            font-weight: 400;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* --- Control Elements --- */
+        .input-dark {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 10px;
+            outline: none;
+            width: 100%;
+        }
+
+        .btn {
+            cursor: pointer;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 600;
+            transition: 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-green { background: var(--primary); color: #000; }
+        .btn-green:hover { box-shadow: 0 0 15px rgba(0, 255, 136, 0.4); }
+
+        .btn-danger { background: var(--danger); color: white; }
+
+        .badge {
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="brand">
+        <i class="fas fa-shield-halved"></i> ACHIRA ADMIN
+    </div>
+    <div class="nav-menu">
+        <a href="#summary" class="nav-link active"><i class="fas fa-chart-line"></i> ภาพรวมระบบ</a>
+        <a href="#tx" class="nav-link"><i class="fas fa-wallet"></i> รายการฝาก-ถอน ({{ pending_tx|length }})</a>
+        <a href="#users" class="nav-link"><i class="fas fa-user-gear"></i> จัดการผู้เล่น</a>
+        <a href="#pvp" class="nav-link"><i class="fas fa-swords"></i> คุมลานปะลอง (PVP)</a>
+        <a href="#rates" class="nav-link"><i class="fas fa-gears"></i> ตั้งค่าเรทแตกเกม</a>
+    </div>
+    <a href="/logout" class="nav-link" style="color: var(--danger); margin-top: auto;">
+        <i class="fas fa-right-from-bracket"></i> ออกจากระบบ
+    </a>
+</div>
+
+<div class="main-content">
+    <header>
+        <h1>แผงควบคุมหลัก <small style="color: var(--text-dim); font-size: 14px;">ยินดีต้อนรับ, แอดมิน</small></h1>
+        <div style="background: var(--card); padding: 10px 20px; border-radius: 12px; border: 1px solid var(--primary);">
+            <i class="fas fa-circle" style="color: var(--primary); font-size: 10px;"></i> Server Online
+        </div>
+    </header>
+
+    <div class="stat-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: rgba(0, 255, 136, 0.1); color: var(--primary);">
+                <i class="fas fa-users"></i>
+            </div>
+            <div>
+                <div style="color: var(--text-dim);">ผู้เล่นทั้งหมด</div>
+                <div style="font-size: 24px; font-weight: 600;">{{ users|length }}</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background: rgba(14, 165, 233, 0.1); color: var(--info);">
+                <i class="fas fa-hand-holding-dollar"></i>
+            </div>
+            <div>
+                <div style="color: var(--text-dim);">ยอดฝากวันนี้</div>
+                <div style="font-size: 24px; font-weight: 600; color: var(--primary);">฿{{ "{:,.2f}".format(total_deposit|default(0)) }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" id="tx">
+    <h2 style="margin-top:0;"><i class="fas fa-bell" style="color: var(--warning);"></i> คำขอที่รอการอนุมัติ</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ผู้ใช้งาน</th>
+                <th>ประเภท</th>
+                <th>ยอดเงิน</th>
+                <th>ข้อมูลบัญชี / สลิป</th>
+                <th>ดำเนินการ</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tx in pending_tx %}
+            <tr>
+                <td><b>{{ tx.username }}</b></td>
+                <td>
+                    <span class="badge" style="background: {% if tx.type=='deposit' %}#064e3b{% else %}#7f1d1d{% endif %};">
+                        {{ 'ฝากเงิน' if tx.type=='deposit' else 'ถอนเงิน' }}
+                    </span>
+                </td>
+                <td style="color: var(--primary); font-weight: bold;">฿{{ "{:,.2f}".format(tx.amount) }}</td>
+
+                <td style="font-size: 13px;">
+                    {% if tx.type == 'withdraw' %}
+                        <span style="color: var(--primary);">
+                            <i class="fas fa-bank"></i> {{ tx.bank_info if tx.bank_info else 'ไม่มีข้อมูล' }}
+                        </span>
+                    {% else %}
+                        {% if tx.slip_img %}
+                            <button class="btn" style="background: #334155; color: #fff; padding: 5px 10px; font-size: 12px;"
+                                    onclick="window.open('/static/uploads/{{ tx.slip_img }}')">
+                                <i class="fas fa-image"></i> ดูสลิปฝาก
+                            </button>
+                        {% else %}
+                            <span style="color: var(--text-dim);">- ไม่มีสลิป -</span>
+                        {% endif %}
+                    {% endif %}
+                </td>
+
+                <td>
+                    <button class="btn btn-green" onclick="handleTx('{{ tx.id }}', 'approved')">
+                        <i class="fas fa-check"></i> อนุมัติ
+                    </button>
+                    <button class="btn btn-danger" onclick="handleTx('{{ tx.id }}', 'rejected')">
+                        <i class="fas fa-xmark"></i> ปฏิเสธ
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+    <tr>
+        <th>ผู้ใช้งาน</th>
+        <th>ประเภท</th>
+        <th>ยอดเงิน</th>
+        <th>ข้อมูลบัญชี</th> <th>ดำเนินการ</th>
+    </tr>
+</thead>
+
+<tbody>
+    {% for tx in transactions %}
+    <tr>
+        <td>{{ tx.username }}</td>
+        <td>
+            <span class="badge {{ 'bg-red' if tx.type == 'withdraw' else 'bg-green' }}">
+                {{ 'ถอนเงิน' if tx.type == 'withdraw' else 'ฝากเงิน' }}
+            </span>
+        </td>
+        <td>฿{{ "{:,.2f}".format(tx.amount) }}</td>
+
+        <td style="font-size: 12px; color: #aaa;">
+            {% if tx.type == 'withdraw' %}
+                {{ tx.bank_info if tx.bank_info else 'ไม่พบข้อมูล' }}
+            {% else %}
+                -
+            {% endif %}
+        </td>
+
+        <td>
+            <button class="btn btn-approve" onclick="handleTx({{ tx.id }}, 'approved')">อนุมัติ</button>
+            <button class="btn btn-reject" onclick="handleTx({{ tx.id }}, 'rejected')">ปฏิเสธ</button>
+        </td>
+    </tr>
+    {% endfor %}
+</tbody>
+            <tbody>
+                {% for tx in pending_tx %}
+                <tr>
+                    <td><b>{{ tx.username }}</b></td>
+                    <td><span class="badge" style="background: {% if tx.type=='deposit' %}#064e3b{% else %}#7f1d1d{% endif %};">
+                        {{ 'ฝากเงิน' if tx.type=='deposit' else 'ถอนเงิน' }}</span></td>
+                    <td style="color: var(--primary); font-weight: bold;">฿{{ "{:,.2f}".format(tx.amount) }}</td>
+                    <td>
+                        {% if tx.slip_img %}
+                        <button class="btn" style="background: #334155; color: #fff;" onclick="window.open('/static/uploads/{{ tx.slip_img }}')">ดูสลิป</button>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn-green" onclick="handleTx('{{ tx.id }}', 'approved')"><i class="fas fa-check"></i> อนุมัติ</button>
+                        <button class="btn btn-danger" onclick="handleTx('{{ tx.id }}', 'rejected')"><i class="fas fa-xmark"></i> ปฏิเสธ</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+<div class="card" id="users">
+        <h2><i class="fas fa-users-cog" style="color: var(--secondary);"></i> จัดการผู้เล่นรายบุคคล</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ชื่อผู้ใช้</th>
+                    <th>ยอดเงิน (฿)</th>
+                    <th>ดวง (Luck)</th>
+                    <th>สถานะ/ระดับ</th>
+                    <th>ดำเนินการ</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><div class="user-info"><b>{{ u.username }}</b></div></td>
+                    <td><input type="number" step="0.01" class="input-dark" id="bal-{{ u.username }}" value="{{ u.balance }}"></td>
+                    <td>
+                        <select class="input-dark" id="luck-{{ u.username }}">
+                            <option value="normal" {% if u.luck == 'normal' %}selected{% endif %}>ปกติ</option>
+                            <option value="lock_win" {% if u.luck == 'lock_win' %}selected{% endif %} style="color: var(--primary);">บังคับชนะ</option>
+                            <option value="lock_loss" {% if u.luck == 'lock_loss' %}selected{% endif %} style="color: var(--danger);">บังคับแพ้</option>
+                        </select>
+                    </td>
+                    <td>
+                        <select class="input-dark" id="role-{{ u.username }}">
+                            <option value="user" {% if u.role == 'user' %}selected{% endif %}>ผู้เล่นทั่วไป</option>
+                            <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>แอดมิน</option>
+                            <option value="banned" {% if u.role == 'banned' %}selected{% endif %}>แบน (Banned)</option>
+                        </select>
+                    </td>
+                    <td>
+                        <button class="btn btn-green" onclick="saveUser('{{ u.username }}')">
+    <i class="fas fa-save"></i> บันทึก
+</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card" id="pvp" style="border: 1px solid var(--danger);">
+        <h2 style="color: var(--danger);"><i class="fas fa-skull-crossbones"></i> PVP Special Control (คุมลานปะลอง)</h2>
+        <p style="color: var(--text-dim);">เลือกล็อกผลแพ้-ชนะสำหรับผู้เล่นที่กำลังแข่งขันในห้องถัดไป</p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+            <button class="btn" style="background: var(--secondary); color: white;" onclick="setBattleWinner('p1')">🛡️ ฝั่ง P1 (ผู้สร้าง) ชนะ</button>
+            <button class="btn" style="background: var(--warning); color: black;" onclick="setBattleWinner('p2')">⚔️ ฝั่ง P2 (ผู้ท้า) ชนะ</button>
+            <button class="btn" style="background: #334155; color: white;" onclick="setBattleWinner('random')">🎲 คืนค่าสุ่มปกติ</button>
+        </div>
+    </div>
+
+    <div class="card" id="rates">
+        <h2><i class="fas fa-sliders" style="color: var(--primary);"></i> ปรับแต่งเรทการแตก (Win Rate)</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px;">
+            {% for key, value in settings.items() %}
+            {% if 'rate_' in key %}
+            <div style="background: #0f172a; padding: 20px; border-radius: 15px; border: 1px solid #1e293b;">
+                <label style="font-size: 12px; color: var(--primary);">{{ key|upper }}</label>
+                <input type="number" class="input-dark rate-input" data-key="{{ key }}" value="{{ value }}" style="font-size: 20px; border: none; padding: 5px 0;">
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        <button class="btn btn-green" style="width: 100%; margin-top: 20px; padding: 15px;" onclick="saveAllSettings()">
+            <i class="fas fa-save"></i> บันทึกการตั้งค่าทั้งหมด
+        </button>
+    </div>
+</div>
+
+<script>
+async function handleTx(id, action) {
+    const res = await fetch('/api/admin/tx_action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ id, action })
+    });
+    if((await res.json()).success) location.reload();
+}
+
+async function setBattleWinner(side) {
+    const res = await fetch('/api/admin/force_battle', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ side })
+    });
+    if((await res.json()).success) Swal.fire('สำเร็จ', `ล็อกผลฝั่ง ${side} เรียบร้อย`, 'success');
+}
+
+async function saveAllSettings() {
+    const payload = {};
+    document.querySelectorAll('.rate-input').forEach(i => payload[i.dataset.key] = i.value);
+
+    const res = await fetch('/api/admin/save_settings', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+    if((await res.json()).success) Swal.fire('สำเร็จ', 'อัปเดตเรทเกมแล้ว', 'success');
+    else Swal.fire('Error', 'ไม่สามารถบันทึกได้', 'error');
+}
+</script>
+<script>
+// 1. ฟังก์ชันบันทึกข้อมูลผู้เล่น (เงิน/ดวง/สถานะ)
+async function saveUser(username) {
+    // ดึงค่าจากหน้าเว็บตาม ID ของแต่ละคน
+    const data = {
+        username: username,
+        balance: document.getElementById(`bal-${username}`).value,
+        luck: document.getElementById(`luck-${username}`).value,
+        role: document.getElementById(`role-${username}`).value
+    };
+
+    try {
+        const res = await fetch('/api/admin/edit_user_full', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if(result.success) {
+            Swal.fire({ icon: 'success', title: 'สำเร็จ', text: 'บันทึกข้อมูลผู้เล่นเรียบร้อย', timer: 1500 });
+        } else {
+            Swal.fire('ผิดพลาด', result.error, 'error');
+        }
+    } catch(e) {
+        Swal.fire('Error', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', 'error');
+    }
+}
+
+// 2. ฟังก์ชันล็อกผล PVP
+async function setBattleWinner(side) {
+    try {
+        const res = await fetch('/api/admin/force_battle', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ side: side })
+        });
+        const result = await res.json();
+        if(result.success) {
+            Swal.fire('ตั้งค่าสำเร็จ', `รอบถัดไปฝั่ง ${side.toUpperCase()} จะเป็นผู้ชนะ`, 'success');
+        }
+    } catch(e) { console.error(e); }
+}
+
+// 3. ฟังก์ชันบันทึกเรทแตกของทุกเกม
+async function saveAllSettings() {
+    const payload = {};
+    document.querySelectorAll('.rate-input').forEach(input => {
+        payload[input.dataset.key] = input.value;
+    });
+
+    try {
+        const res = await fetch('/api/admin/save_settings', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if(result.success) {
+            Swal.fire('สำเร็จ', 'อัปเดตเรทเกมทั้งหมดแล้ว', 'success');
+        } else {
+            Swal.fire('ล้มเหลว', result.error, 'error');
+        }
+    } catch(e) { console.error(e); }
+}
+
+// 4. ฟังก์ชันจัดการฝาก-ถอน
+async function handleTx(id, action) {
+    try {
+        const res = await fetch('/api/admin/tx_action', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ id, action })
+        });
+        if((await res.json()).success) location.reload();
+    } catch(e) { console.error(e); }
+}
+</script>
+</body>
+</html>
